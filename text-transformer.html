@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TextForge — Text Transformer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0d0d0d;
+      --surface: #161616;
+      --surface2: #1e1e1e;
+      --border: #2a2a2a;
+      --border-bright: #3d3d3d;
+      --text: #e8e6e0;
+      --text-muted: #6b6b6b;
+      --text-dim: #3d3d3d;
+      --accent: #c8f135;
+      --accent-dim: #8aac1f;
+      --accent-bg: #1a2200;
+      --mono: 'IBM Plex Mono', monospace;
+      --display: 'Syne', sans-serif;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 14px;
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+
+    /* scanline overlay */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0,0,0,0.07) 2px,
+        rgba(0,0,0,0.07) 4px
+      );
+      pointer-events: none;
+      z-index: 9999;
+    }
+
+    /* ─── HEADER ─── */
+    header {
+      border-bottom: 1px solid var(--border);
+      padding: 0 2rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 56px;
+      position: sticky;
+      top: 0;
+      background: var(--bg);
+      z-index: 100;
+    }
+
+    .logo {
+      font-family: var(--display);
+      font-weight: 800;
+      font-size: 20px;
+      color: var(--accent);
+      letter-spacing: -0.02em;
+    }
+
+    .logo span {
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+
+    .header-tag {
+      font-size: 11px;
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      padding: 3px 10px;
+      border-radius: 2px;
+      letter-spacing: 0.08em;
+    }
+
+    /* ─── HERO ─── */
+    .hero {
+      padding: 4rem 2rem 2rem;
+      max-width: 860px;
+      margin: 0 auto;
+      animation: fadeUp 0.5s ease both;
+    }
+
+    .hero h1 {
+      font-family: var(--display);
+      font-weight: 800;
+      font-size: clamp(2.4rem, 5vw, 3.8rem);
+      letter-spacing: -0.03em;
+      line-height: 1.05;
+      color: var(--text);
+      margin-bottom: 0.75rem;
+    }
+
+    .hero h1 em {
+      font-style: normal;
+      color: var(--accent);
+    }
+
+    .hero p {
+      color: var(--text-muted);
+      font-size: 13px;
+      max-width: 480px;
+    }
+
+    /* ─── MAIN LAYOUT ─── */
+    .main {
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 1.5rem 2rem 4rem;
+    }
+
+    /* ─── IO GRID ─── */
+    .io-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1px;
+      background: var(--border);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+      margin-bottom: 1.5rem;
+      animation: fadeUp 0.5s 0.1s ease both;
+    }
+
+    .io-pane {
+      background: var(--surface);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .pane-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg);
+    }
+
+    .pane-label {
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .pane-meta {
+      font-size: 10px;
+      color: var(--text-dim);
+    }
+
+    textarea {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      resize: none;
+      font-family: var(--mono);
+      font-size: 13px;
+      color: var(--text);
+      padding: 14px;
+      line-height: 1.7;
+      min-height: 160px;
+    }
+
+    textarea::placeholder { color: var(--text-dim); }
+
+    .output-pane-body {
+      flex: 1;
+      padding: 14px;
+      font-size: 13px;
+      line-height: 1.7;
+      white-space: pre-wrap;
+      word-break: break-all;
+      color: var(--accent);
+      min-height: 160px;
+      position: relative;
+    }
+
+    .output-pane-body.error { color: #e05555; }
+
+    .copy-btn {
+      position: absolute;
+      bottom: 10px;
+      right: 10px;
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 5px 12px;
+      background: var(--surface2);
+      color: var(--text-muted);
+      border: 1px solid var(--border-bright);
+      border-radius: 3px;
+      cursor: pointer;
+      transition: all 0.15s;
+      letter-spacing: 0.04em;
+    }
+
+    .copy-btn:hover { color: var(--text); border-color: var(--accent); }
+    .copy-btn.copied { color: var(--accent); border-color: var(--accent); background: var(--accent-bg); }
+
+    /* ─── TRANSFORMS ─── */
+    .transforms {
+      animation: fadeUp 0.5s 0.2s ease both;
+    }
+
+    .group {
+      margin-bottom: 1.25rem;
+    }
+
+    .group-label {
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      margin-bottom: 8px;
+      padding-left: 2px;
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .chip {
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 5px 14px;
+      background: var(--surface);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      cursor: pointer;
+      transition: all 0.12s;
+      user-select: none;
+    }
+
+    .chip:hover {
+      background: var(--surface2);
+      border-color: var(--border-bright);
+      color: var(--text);
+    }
+
+    .chip.active {
+      background: var(--accent-bg);
+      border-color: var(--accent-dim);
+      color: var(--accent);
+    }
+
+    /* ─── FOOTER ─── */
+    footer {
+      border-top: 1px solid var(--border);
+      text-align: center;
+      padding: 1.5rem;
+      font-size: 11px;
+      color: var(--text-dim);
+      letter-spacing: 0.06em;
+    }
+
+    /* ─── ANIMATIONS ─── */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ─── RESPONSIVE ─── */
+    @media (max-width: 600px) {
+      .io-grid { grid-template-columns: 1fr; }
+      .hero { padding: 2.5rem 1.25rem 1.5rem; }
+      .main { padding: 1rem 1.25rem 3rem; }
+      header { padding: 0 1.25rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="logo">Text<span>Forge</span></div>
+    <div class="header-tag">v1.0 · client-side</div>
+  </header>
+
+  <div class="hero">
+    <h1>Transform<br>your <em>text.</em></h1>
+    <p>Case conversion, encoding, hashing, and formatting — all in your browser, no data sent anywhere.</p>
+  </div>
+
+  <main class="main">
+
+    <div class="io-grid">
+      <div class="io-pane">
+        <div class="pane-header">
+          <span class="pane-label">input</span>
+          <span class="pane-meta" id="input-meta">0 chars</span>
+        </div>
+        <textarea id="input" placeholder="Type or paste text here..." spellcheck="false">Hello, World! This is a text transformer.</textarea>
+      </div>
+      <div class="io-pane">
+        <div class="pane-header">
+          <span class="pane-label">output</span>
+          <span class="pane-meta" id="active-fn-label">uppercase</span>
+        </div>
+        <div class="output-pane-body" id="output">
+          <span id="output-text">HELLO, WORLD! THIS IS A TEXT TRANSFORMER.</span>
+          <button class="copy-btn" id="copy-btn">copy</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="transforms">
+
+      <div class="group">
+        <div class="group-label">— case</div>
+        <div class="chips">
+          <button class="chip active" data-fn="uppercase">UPPERCASE</button>
+          <button class="chip" data-fn="lowercase">lowercase</button>
+          <button class="chip" data-fn="titlecase">Title Case</button>
+          <button class="chip" data-fn="sentencecase">Sentence case</button>
+          <button class="chip" data-fn="camelcase">camelCase</button>
+          <button class="chip" data-fn="pascalcase">PascalCase</button>
+          <button class="chip" data-fn="snakecase">snake_case</button>
+          <button class="chip" data-fn="kebabcase">kebab-case</button>
+        </div>
+      </div>
+
+      <div class="group">
+        <div class="group-label">— encode / decode</div>
+        <div class="chips">
+          <button class="chip" data-fn="base64enc">Base64 encode</button>
+          <button class="chip" data-fn="base64dec">Base64 decode</button>
+          <button class="chip" data-fn="urlenc">URL encode</button>
+          <button class="chip" data-fn="urldec">URL decode</button>
+          <button class="chip" data-fn="htmlenc">HTML encode</button>
+          <button class="chip" data-fn="htmldec">HTML decode</button>
+        </div>
+      </div>
+
+      <div class="group">
+        <div class="group-label">— format & analyze</div>
+        <div class="chips">
+          <button class="chip" data-fn="reverse">reverse</button>
+          <button class="chip" data-fn="trim">trim whitespace</button>
+          <button class="chip" data-fn="removespaces">remove spaces</button>
+          <button class="chip" data-fn="rot13">ROT13</button>
+          <button class="chip" data-fn="slugify">slugify</button>
+          <button class="chip" data-fn="jsonpretty">JSON pretty</button>
+          <button class="chip" data-fn="countwords">word count</button>
+          <button class="chip" data-fn="countchars">char count</button>
+          <button class="chip" data-fn="linecount">line count</button>
+          <button class="chip" data-fn="sortlines">sort lines</button>
+          <button class="chip" data-fn="dedupelines">dedupe lines</button>
+          <button class="chip" data-fn="reverselines">reverse lines</button>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <footer>TextForge &mdash; everything runs client-side &mdash; no data ever leaves your browser</footer>
+
+  <script>
+    const inputEl = document.getElementById('input');
+    const outputText = document.getElementById('output-text');
+    const outputEl = document.getElementById('output');
+    const inputMeta = document.getElementById('input-meta');
+    const activeFnLabel = document.getElementById('active-fn-label');
+    const copyBtn = document.getElementById('copy-btn');
+    let activeFn = 'uppercase';
+
+    const fns = {
+      uppercase:    s => s.toUpperCase(),
+      lowercase:    s => s.toLowerCase(),
+      titlecase:    s => s.replace(/\w\S*/g, t => t[0].toUpperCase() + t.slice(1).toLowerCase()),
+      sentencecase: s => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase(),
+      camelcase:    s => s.trim().split(/[\s\-_]+/).map((w,i) => i === 0 ? w.toLowerCase() : w[0].toUpperCase() + w.slice(1).toLowerCase()).join(''),
+      pascalcase:   s => s.trim().split(/[\s\-_]+/).map(w => w[0].toUpperCase() + w.slice(1).toLowerCase()).join(''),
+      snakecase:    s => s.trim().split(/[\s\-]+/).join('_').toLowerCase(),
+      kebabcase:    s => s.trim().split(/[\s_]+/).join('-').toLowerCase(),
+      base64enc:    s => { try { return btoa(unescape(encodeURIComponent(s))); } catch(e) { return '[error: invalid input]'; } },
+      base64dec:    s => { try { return decodeURIComponent(escape(atob(s))); } catch(e) { return '[error: invalid base64]'; } },
+      urlenc:       s => encodeURIComponent(s),
+      urldec:       s => { try { return decodeURIComponent(s); } catch(e) { return '[error: invalid encoding]'; } },
+      htmlenc:      s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'),
+      htmldec:      s => { const d = document.createElement('div'); d.innerHTML = s; return d.textContent; },
+      reverse:      s => s.split('').reverse().join(''),
+      trim:         s => s.trim().replace(/\s+/g, ' '),
+      removespaces: s => s.replace(/\s/g, ''),
+      rot13:        s => s.replace(/[a-zA-Z]/g, c => String.fromCharCode(c.charCodeAt(0) + (c.toLowerCase() < 'n' ? 13 : -13))),
+      slugify:      s => s.toLowerCase().trim().replace(/[^\w\s-]/g,'').replace(/[\s_]+/g,'-').replace(/^-+|-+$/g,''),
+      jsonpretty:   s => { try { return JSON.stringify(JSON.parse(s), null, 2); } catch(e) { return '[error: invalid JSON]'; } },
+      countwords:   s => { const w = s.trim() ? s.trim().split(/\s+/).length : 0; return `${w} word${w !== 1 ? 's' : ''}`; },
+      countchars:   s => `${s.length} character${s.length !== 1 ? 's' : ''}`,
+      linecount:    s => { const l = s.split('\n').length; return `${l} line${l !== 1 ? 's' : ''}`; },
+      sortlines:    s => s.split('\n').sort().join('\n'),
+      dedupelines:  s => [...new Set(s.split('\n'))].join('\n'),
+      reverselines: s => s.split('\n').reverse().join('\n'),
+    };
+
+    function updateMeta() {
+      const s = inputEl.value;
+      const chars = s.length;
+      const words = s.trim() ? s.trim().split(/\s+/).length : 0;
+      inputMeta.textContent = `${chars} char${chars !== 1 ? 's' : ''} · ${words} word${words !== 1 ? 's' : ''}`;
+    }
+
+    function transform() {
+      const s = inputEl.value;
+      const result = fns[activeFn] ? fns[activeFn](s) : s;
+      const isError = result.startsWith('[error:');
+      outputText.textContent = result;
+      outputEl.classList.toggle('error', isError);
+      updateMeta();
+    }
+
+    document.querySelectorAll('.chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+        chip.classList.add('active');
+        activeFn = chip.dataset.fn;
+        activeFnLabel.textContent = chip.textContent.trim().toLowerCase();
+        transform();
+      });
+    });
+
+    inputEl.addEventListener('input', transform);
+
+    copyBtn.addEventListener('click', () => {
+      navigator.clipboard.writeText(outputText.textContent).then(() => {
+        copyBtn.textContent = 'copied!';
+        copyBtn.classList.add('copied');
+        setTimeout(() => {
+          copyBtn.textContent = 'copy';
+          copyBtn.classList.remove('copied');
+        }, 1800);
+      });
+    });
+
+    transform();
+  </script>
+</body>
+</html>
